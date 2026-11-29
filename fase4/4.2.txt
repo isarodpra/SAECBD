@@ -1,0 +1,19 @@
+-- Limpieza previa: borramos el ID 777 si quedó de una prueba anterior
+DELETE FROM public.prestamos WHERE id_prestamo = 777;
+
+-- Transacción 1: Registrar préstamo
+BEGIN;
+
+-- 1. Insertamos el préstamo
+INSERT INTO public.prestamos (id_prestamo, fecha_prestamo, estatus, id_usuario, id_ejemplar) 
+VALUES (777, CURRENT_DATE, 'activo', 1, 1);
+
+-- 2. Actualizamos el ejemplar a prestado
+UPDATE public.ejemplares SET estado = 'prestado' WHERE id_ejemplar = 1;
+
+-- 3. REGLA DE NEGOCIO: Descubrimos que el usuario no puede pedir prestado (simulamos error)
+-- En lugar de COMMIT, hacemos ROLLBACK para deshacer todo.
+ROLLBACK;
+
+-- Verificamos que no se guardó nada (debería dar 0 filas):
+SELECT * FROM public.prestamos WHERE id_prestamo = 777;

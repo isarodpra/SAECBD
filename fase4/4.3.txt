@@ -1,0 +1,40 @@
+--Experimento 1 (READ COMMITTED)
+--Sesion A
+UPDATE public.ejemplares SET estado = 'disponible' WHERE id_ejemplar = 1;
+BEGIN ISOLATION LEVEL READ COMMITTED;
+SELECT estado FROM public.ejemplares WHERE id_ejemplar = 1; -- Lectura 1
+SELECT pg_sleep(10);
+SELECT estado FROM public.ejemplares WHERE id_ejemplar = 1; -- Lectura 2
+COMMIT;
+
+--Sesion B (Ejecuta mientras duerme)
+UPDATE public.ejemplares SET estado = 'dañado' WHERE id_ejemplar = 1;
+
+--Experimento 2 (REPEATABLE READ)
+--Sesion A
+UPDATE public.ejemplares SET estado = 'disponible' WHERE id_ejemplar = 1;
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+UPDATE public.ejemplares SET estado = 'mantenimiento' WHERE id_ejemplar = 1;
+SELECT pg_sleep(10);
+COMMIT;
+
+--Sesion B (Ejecuta inmediatamente después de A)
+BEGIN ISOLATION LEVEL REPEATABLE READ;
+UPDATE public.ejemplares SET estado = 'prestado' WHERE id_ejemplar = 1;
+COMMIT;
+
+--Experimento 3 (SERIALIZABLE)
+--Sesion A
+UPDATE public.ejemplares SET estado = 'disponible' WHERE id_ejemplar IN (1, 2);
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+SELECT count(*) FROM public.ejemplares WHERE estado = 'prestado';
+UPDATE public.ejemplares SET estado = 'prestado' WHERE id_ejemplar = 1;
+SELECT pg_sleep(5); -- Pausa para que B haga su parte
+COMMIT;
+
+--Sesion B (Ejecuta mientras duerme A)
+BEGIN ISOLATION LEVEL SERIALIZABLE;
+SELECT count(*) FROM public.ejemplares WHERE estado = 'prestado';
+UPDATE public.ejemplares SET estado = 'prestado' WHERE id_ejemplar = 2;
+COMMIT; -- Aquí saltará el error de serialización
+

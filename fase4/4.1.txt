@@ -1,0 +1,51 @@
+DDL de la tabla particionada y sus particiones
+-- 1. Borrar intentos anteriores
+DROP TABLE IF EXISTS public.prestamos_part CASCADE;
+DROP TABLE IF EXISTS prestamos_activos CASCADE;
+DROP TABLE IF EXISTS prestamos_historicos CASCADE;
+DROP TABLE IF EXISTS prestamos_sin_estatus CASCADE;
+
+-- 2. Crear la tabla maestra particionada
+CREATE TABLE public.prestamos_part (
+  id_prestamo integer NOT NULL,
+  fecha_prestamo date NOT NULL,
+  fecha_reserva date,
+  fecha_devolucion date,
+  monto numeric CHECK (monto >= 0::numeric),
+  estatus character varying,
+  id_usuario integer NOT NULL,
+  id_ejemplar integer NOT NULL,
+  CONSTRAINT pk_prestamos_part PRIMARY KEY (id_prestamo, estatus)
+) PARTITION BY LIST (estatus);
+
+-- 3. Crear las particiones (en minúsculas)
+CREATE TABLE prestamos_activos PARTITION OF public.prestamos_part 
+  FOR VALUES IN ('activo', 'reservado', 'vencido', 'prestado');
+
+CREATE TABLE prestamos_historicos PARTITION OF public.prestamos_part 
+  FOR VALUES IN ('devuelto');
+
+CREATE TABLE prestamos_sin_estatus PARTITION OF public.prestamos_part 
+  FOR VALUES IN (NULL);
+
+-- 4. POBLAR LA TABLA (Aquí está el truco: LOWER y TRIM)
+INSERT INTO public.prestamos_part 
+SELECT 
+  id_prestamo, 
+  fecha_prestamo, 
+  fecha_reserva, 
+  fecha_devolucion, 
+  monto, 
+  LOWER(TRIM(estatus)), -- Transforma 'Activo ' a 'activo'
+  id_usuario, 
+  id_ejemplar 
+FROM public.prestamos;
+
+
+-------------------------------------------------------------
+
+-- Prueba
+SELECT tableoid::regclass AS particion, estatus, count(*) 
+FROM public.prestamos_part 
+GROUP BY tableoid, estatus
+ORDER BY particion;
