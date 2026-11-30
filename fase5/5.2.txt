@@ -1,0 +1,50 @@
+-- 0. Limpiar intentos previos (por si acaso)
+DROP TABLE IF EXISTS fact_prestamo CASCADE;
+DROP TABLE IF EXISTS dim_tiempo CASCADE;
+DROP TABLE IF EXISTS dim_libro CASCADE;
+DROP TABLE IF EXISTS dim_usuario CASCADE;
+DROP TABLE IF EXISTS dim_ejemplar CASCADE;
+
+-- 1. Crear Dimensión Tiempo
+CREATE TABLE dim_tiempo (
+  id_tiempo int PRIMARY KEY, -- Formato YYYYMMDD
+  fecha date NOT NULL,
+  dia int NOT NULL,
+  mes int NOT NULL,
+  trimestre int NOT NULL,
+  anio int NOT NULL
+);
+
+-- 2. Crear Dimensión Libro
+CREATE TABLE dim_libro (
+  isbn varchar PRIMARY KEY,
+  titulo varchar NOT NULL,
+  autor varchar NOT NULL,
+  editorial varchar,
+  anio_publicacion int
+);
+
+-- 3. Crear Dimensión Usuario (Omitimos contraseña y correo por seguridad)
+CREATE TABLE dim_usuario (
+  id_usuario int PRIMARY KEY,
+  nombre varchar NOT NULL,
+  tipo_usuario varchar
+);
+
+-- 4. Crear Dimensión Ejemplar
+CREATE TABLE dim_ejemplar (
+  id_ejemplar int PRIMARY KEY,
+  ubicacion_fisica varchar
+);
+
+-- 5. Crear Tabla de Hechos
+CREATE TABLE fact_prestamo (
+  id_hecho serial PRIMARY KEY,
+  id_tiempo int REFERENCES dim_tiempo(id_tiempo),
+  isbn varchar REFERENCES dim_libro(isbn),
+  id_usuario int REFERENCES dim_usuario(id_usuario),
+  id_ejemplar int REFERENCES dim_ejemplar(id_ejemplar),
+  monto_recaudado numeric DEFAULT 0,
+  dias_prestamo int DEFAULT 0,
+  cantidad_prestamo int DEFAULT 1
+);

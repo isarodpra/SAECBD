@@ -1,0 +1,86 @@
+-- 0. Limpiar intentos previos (por si acaso)
+DROP TABLE IF EXISTS fact_prestamo CASCADE;
+DROP TABLE IF EXISTS dim_tiempo CASCADE;
+DROP TABLE IF EXISTS dim_libro CASCADE;
+DROP TABLE IF EXISTS dim_usuario CASCADE;
+DROP TABLE IF EXISTS dim_ejemplar CASCADE;
+
+-- 1. Crear Dimensión Tiempo
+CREATE TABLE dim_tiempo (
+  id_tiempo int PRIMARY KEY, -- Formato YYYYMMDD
+  fecha date NOT NULL,
+  dia int NOT NULL,
+  mes int NOT NULL,
+  trimestre int NOT NULL,
+  anio int NOT NULL
+);
+
+-- 2. Crear Dimensión Libro
+CREATE TABLE dim_libro (
+  isbn varchar PRIMARY KEY,
+  titulo varchar NOT NULL,
+  autor varchar NOT NULL,
+  editorial varchar,
+  anio_publicacion int
+);
+
+-- 3. Crear Dimensión Usuario (Omitimos contraseña y correo por seguridad)
+CREATE TABLE dim_usuario (
+  id_usuario int PRIMARY KEY,
+  nombre varchar NOT NULL,
+  tipo_usuario varchar
+);
+
+-- 4. Crear Dimensión Ejemplar
+CREATE TABLE dim_ejemplar (
+  id_ejemplar int PRIMARY KEY,
+  ubicacion_fisica varchar
+);
+
+-- 5. Crear Tabla de Hechos
+CREATE TABLE fact_prestamo (
+  id_hecho serial PRIMARY KEY,
+  id_tiempo int REFERENCES dim_tiempo(id_tiempo),
+  isbn varchar REFERENCES dim_libro(isbn),
+  id_usuario int REFERENCES dim_usuario(id_usuario),
+  id_ejemplar int REFERENCES dim_ejemplar(id_ejemplar),
+  monto_recaudado numeric DEFAULT 0,
+  dias_prestamo int DEFAULT 0,
+  cantidad_prestamo int DEFAULT 1
+);
+
+-- Comprobacion de llenado de tablas
+SELECT 'dim_tiempo' AS tabla, count(*) FROM dim_tiempo
+UNION ALL
+SELECT 'dim_libro', count(*) FROM dim_libro
+UNION ALL
+SELECT 'dim_usuario', count(*) FROM dim_usuario
+UNION ALL
+SELECT 'dim_ejemplar', count(*) FROM dim_ejemplar
+UNION ALL
+SELECT 'fact_prestamo', count(*) FROM fact_prestamo;
+
+--Tambien se agregaran datos ficticios para las pruebas
+TRUNCATE TABLE public.prestamos CASCADE;
+DO $$
+DECLARE
+    i INT;
+    v_fecha_prestamo DATE;
+BEGIN
+    FOR i IN 1..150 LOOP
+        -- Generamos una fecha de préstamo en el último año
+        v_fecha_prestamo := CURRENT_DATE - (random() * 365)::int;
+        
+        INSERT INTO public.prestamos (id_prestamo, fecha_prestamo, fecha_devolucion, monto, estatus, id_usuario, id_ejemplar)
+        VALUES (
+            i, 
+            v_fecha_prestamo,
+            -- La devolución es de 1 a 10 días después del préstamo
+            v_fecha_prestamo + (random() * 10 + 1)::int, 
+            CASE WHEN random() > 0.7 THEN (random() * 100)::numeric(10,2) ELSE 0 END, 
+            'devuelto',
+            (random() * 4)::int + 1,  
+            (random() * 14)::int + 1  
+        ) ON CONFLICT (id_prestamo) DO NOTHING;
+    END LOOP;
+END $$;

@@ -1,0 +1,40 @@
+-- Consulta principal (Construcción del Cubo)
+SELECT 
+  t.anio, 
+  u.tipo_usuario, 
+  SUM(f.monto_recaudado) AS total_recaudado,
+  SUM(f.cantidad_prestamo) AS cantidad_prestamos
+FROM fact_prestamo f
+JOIN dim_tiempo t ON f.id_tiempo = t.id_tiempo
+JOIN dim_usuario u ON f.id_usuario = u.id_usuario
+GROUP BY CUBE (t.anio, u.tipo_usuario)
+ORDER BY t.anio, u.tipo_usuario;
+
+-- Operaciones de OLAP
+-- 1 Roll-up (Subir de nivel): Sumar todo por año.
+SELECT t.anio, SUM(f.monto_recaudado) AS total
+FROM fact_prestamo f
+JOIN dim_tiempo t ON f.id_tiempo = t.id_tiempo
+GROUP BY ROLLUP (t.anio);
+
+-- 2 Drill-down (Bajar de nivel): Ver el desglose por mes.
+SELECT t.anio, t.mes, SUM(f.monto_recaudado) AS total
+FROM fact_prestamo f
+JOIN dim_tiempo t ON f.id_tiempo = t.id_tiempo
+GROUP BY t.anio, t.mes
+ORDER BY t.anio, t.mes;
+
+-- 3 Slice (Rebanada): Filtrar solo una categoría (ej. solo préstamos de Alumnos).
+SELECT u.tipo_usuario, SUM(f.cantidad_prestamo) AS total_prestamos
+FROM fact_prestamo f
+JOIN dim_usuario u ON f.id_usuario = u.id_usuario
+WHERE u.tipo_usuario = 'Alumno'
+GROUP BY u.tipo_usuario;
+
+-- 4 Dice (Dados): Filtrar por dos dimensiones (ej. Alumnos en el Estante 1).
+SELECT u.tipo_usuario, e.ubicacion_fisica, SUM(f.cantidad_prestamo) AS total
+FROM fact_prestamo f
+JOIN dim_usuario u ON f.id_usuario = u.id_usuario
+JOIN dim_ejemplar e ON f.id_ejemplar = e.id_ejemplar
+WHERE u.tipo_usuario = 'Alumno' AND e.ubicacion_fisica = 'Estante 1'
+GROUP BY u.tipo_usuario, e.ubicacion_fisica;

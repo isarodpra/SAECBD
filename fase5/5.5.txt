@@ -1,0 +1,55 @@
+-- Consultas analíticas
+-- Pregunta 1 ¿Cuáles son los autores más solicitados?
+-- Función de ventana usada: RANK() (para crear un ranking).
+SELECT 
+    l.autor,
+    COUNT(f.id_hecho) AS total_prestamos,
+    RANK() OVER (ORDER BY COUNT(f.id_hecho) DESC) AS ranking_autor
+FROM fact_prestamo f
+JOIN dim_libro l ON f.isbn = l.isbn
+GROUP BY l.autor
+ORDER BY ranking_autor;
+-- Interpretación: Se confirma que hay una preferencia clara por el Autor 4. Para la toma de decisiones, el director de adquisiciones debería priorizar la compra de más obras de este autor para satisfacer la demanda.
+
+
+-- Pregunta 2: ¿Qué tipo de usuario genera más multas y cómo ha variado en el tiempo?
+-- Función de ventana usada: LAG() (para ver el dato del periodo anterior) y SUM() OVER (acumulado).
+WITH multas_por_anio AS (
+    SELECT 
+        t.anio, 
+        u.tipo_usuario, 
+        SUM(f.monto_recaudado) AS total_multas
+    FROM fact_prestamo f
+    JOIN dim_tiempo t ON f.id_tiempo = t.id_tiempo
+    JOIN dim_usuario u ON f.id_usuario = u.id_usuario
+    GROUP BY t.anio, u.tipo_usuario
+)
+SELECT 
+    anio, 
+    tipo_usuario, 
+    total_multas,
+    LAG(total_multas, 1, 0) OVER (PARTITION BY tipo_usuario ORDER BY anio) AS multas_anio_anterior,
+    total_multas - LAG(total_multas, 1, 0) OVER (PARTITION BY tipo_usuario ORDER BY anio) AS diferencia
+FROM multas_por_anio
+ORDER BY tipo_usuario, anio;
+--Interpretación: Hubo un incremento masivo en las multas de ambos grupos de 2025 a 2026. Los alumnos son el segmento que más ingresos por multas genera. Se recomienda implementar recordatorios automáticos de devolución para reducir estas cifras.
+
+
+-- Pregunta 3: Evolución mensual de préstamos (Promedio móvil)
+-- Función de ventana usada: AVG() OVER (...) con ROWS BETWEEN (para calcular un promedio móvil de 3 meses).
+SELECT 
+    t.anio, 
+    t.mes, 
+    SUM(f.cantidad_prestamo) AS prestamos_del_mes,
+    -- Calcula el promedio de este mes y los 2 meses anteriores
+    ROUND(AVG(SUM(f.cantidad_prestamo)) OVER (
+        ORDER BY t.anio, t.mes 
+        ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+    ), 1) AS promedio_movil_3_meses
+FROM fact_prestamo f
+JOIN dim_tiempo t ON f.id_tiempo = t.id_tiempo
+GROUP BY t.anio, t.mes
+ORDER BY t.anio, t.mes;
+--Interpretación: El promedio móvil demuestra que, a pesar de los altibajos mensuales, la tendencia general de préstamos se mantiene estable entre 10 y 14 al mes. Es ideal para predecir el personal necesario en los meses pico.
+
+
